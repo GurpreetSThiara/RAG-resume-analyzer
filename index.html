@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Resume RAG Assistant</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+    <style>
+        :root {
+            --bg-main: #0f172a;
+            --bg-container: #1e293b;
+            --bg-input: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #6366f1;
+            --accent-hover: #4f46e5;
+            --msg-bot: #1e293b;
+            --msg-user: linear-gradient(135deg, #6366f1, #8b5cf6);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            background-image: radial-gradient(circle at top right, rgba(99, 102, 241, 0.15), transparent 400px),
+                radial-gradient(circle at bottom left, rgba(139, 92, 246, 0.15), transparent 400px);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+        }
+
+        .chat-wrapper {
+            width: 100%;
+            max-width: 900px;
+            height: 90vh;
+            background: rgba(30, 41, 59, 0.6);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+
+        @media (max-width: 768px) {
+            .chat-wrapper {
+                height: 100vh;
+                border-radius: 0;
+                max-width: 100%;
+                border: none;
+            }
+        }
+
+        .chat-header {
+            padding: 20px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(30, 41, 59, 0.8);
+            z-index: 10;
+        }
+
+        .header-title {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .header-title-icon {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: var(--msg-user);
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+
+        .header-title-icon i {
+            color: white;
+            font-size: 20px;
+        }
+
+        .header-text h1 {
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 2px;
+        }
+
+        .header-text p {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .upload-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-main);
+            padding: 10px 18px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .upload-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .upload-btn.processing {
+            animation: pulse 1.5s infinite;
+            pointer-events: none;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.6;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            scroll-behavior: smooth;
+        }
+
+        .chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .message {
+            display: flex;
+            flex-direction: column;
+            max-width: 80%;
+            animation: fadeIn 0.4s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(15px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            align-self: flex-end;
+        }
+
+        .message.bot {
+            align-self: flex-start;
+        }
+
+        .message-bubble {
+            padding: 16px 20px;
+            border-radius: 20px;
+            font-size: 15px;
+            line-height: 1.6;
+            position: relative;
+            word-wrap: break-word;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            font-weight: 300;
+        }
+
+        .message.user .message-bubble {
+            background: var(--msg-user);
+            border-bottom-right-radius: 4px;
+            color: white;
+        }
+
+        .message.bot .message-bubble {
+            background: var(--bg-container);
+            border-bottom-left-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .message-time {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 8px;
+            padding: 0 6px;
+        }
+
+        .message.user .message-time {
+            align-self: flex-end;
+        }
+
+        /* Typing indicator */
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 16px 20px;
+            background: var(--bg-container);
+            border-radius: 20px;
+            border-bottom-left-radius: 4px;
+            width: fit-content;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--text-muted);
+            border-radius: 50%;
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+
+        .typing-dot:nth-child(1) {
+            animation-delay: -0.32s;
+        }
+
+        .typing-dot:nth-child(2) {
+            animation-delay: -0.16s;
+        }
+
+        @keyframes typing {
+
+            0%,
+            80%,
+            100% {
+                transform: scale(0);
+                opacity: 0.5;
+            }
+
+            40% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .chat-input-wrapper {
+            padding: 20px 24px;
+            background: rgba(30, 41, 59, 0.9);
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            gap: 14px;
+            align-items: center;
+        }
+
+        .input-box-field {
+            flex: 1;
+            background: var(--bg-input);
+            border-radius: 24px;
+            padding: 16px 24px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            color: var(--text-main);
+            font-size: 15px;
+            outline: none;
+            transition: all 0.3s ease;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+            font-weight: 300;
+        }
+
+        .input-box-field:focus {
+            border-color: var(--accent);
+            background: rgba(51, 65, 85, 0.9);
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1), 0 0 0 3px rgba(99, 102, 241, 0.2);
+        }
+
+        .input-box-field::placeholder {
+            color: var(--text-muted);
+            font-weight: 300;
+        }
+
+        .send-btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+            flex-shrink: 0;
+            font-size: 18px;
+        }
+
+        .send-btn:hover {
+            background: var(--accent-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+        }
+
+        .send-btn:disabled {
+            background: var(--bg-input);
+            color: var(--text-muted);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="chat-wrapper">
+        <div class="chat-header">
+            <div class="header-title">
+                <div class="header-title-icon">
+                    <i class="fas fa-file-invoice"></i>
+                </div>
+                <div class="header-text">
+                    <h1>Resume Assistant</h1>
+                    <p id="statusText">Awaiting resume upload...</p>
+                </div>
+            </div>
+
+            <label for="resumeFile" class="upload-btn" id="uploadBtn">
+                <i class="fas fa-upload" id="uploadIcon"></i>
+                <span id="uploadText">Upload Resume</span>
+            </label>
+            <input type="file" id="resumeFile" accept=".pdf" />
+        </div>
+
+        <div class="chat-messages" id="chat-messages">
+            <!-- Messages will appear here -->
+        </div>
+
+        <form id="chat-form" class="chat-input-wrapper">
+            <input type="text" id="questionInput" class="input-box-field" placeholder="Ask anything about the resume..."
+                autocomplete="off" />
+            <button type="submit" class="send-btn" id="sendBtn" disabled>
+                <i class="fas fa-arrow-up"></i>
+            </button>
+        </form>
+    </div>
+
+    <script>
+        const BASE_URL = "https://gurpreetsthiara-resume-rag.hf.space";
+        const chatMessages = document.getElementById('chat-messages');
+        const questionInput = document.getElementById('questionInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const chatForm = document.getElementById('chat-form');
+        const resumeFile = document.getElementById('resumeFile');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const uploadText = document.getElementById('uploadText');
+        const uploadIcon = document.getElementById('uploadIcon');
+        const statusText = document.getElementById('statusText');
+
+        // Enable send button when typing
+        questionInput.addEventListener('input', () => {
+            sendBtn.disabled = questionInput.value.trim() === '';
+        });
+
+        // Auto-upload when file selected
+        resumeFile.addEventListener('change', async () => {
+            if (!resumeFile.files.length) return;
+
+            const formData = new FormData();
+            formData.append("file", resumeFile.files[0]);
+
+            // UI state change
+            uploadBtn.classList.add('processing');
+            uploadText.innerText = "Processing...";
+            uploadIcon.className = "fas fa-spinner fa-spin";
+            statusText.innerText = "Processing resume...";
+
+            addSystemMessage("Uploading and processing resume...");
+
+            try {
+                const res = await fetch(`${BASE_URL}/upload`, {
+                    method: "POST",
+                    body: formData
+                });
+                const data = await res.json();
+
+                // UI state revert
+                uploadBtn.classList.remove('processing');
+                uploadText.innerText = "Change Resume";
+                uploadIcon.className = "fas fa-check-circle";
+                uploadBtn.style.background = "rgba(16, 185, 129, 0.15)";
+                uploadBtn.style.borderColor = "rgba(16, 185, 129, 0.3)";
+                statusText.innerText = "Resume Ready";
+                statusText.style.color = "#10b981";
+
+                addSystemMessage("Resume processed successfully! What would you like to know about it?");
+            } catch (err) {
+                uploadBtn.classList.remove('processing');
+                uploadText.innerText = "Upload Failed";
+                uploadIcon.className = "fas fa-exclamation-triangle";
+                uploadBtn.style.background = "rgba(239, 68, 68, 0.15)";
+                uploadBtn.style.borderColor = "rgba(239, 68, 68, 0.3)";
+                statusText.innerText = "Upload failed";
+                statusText.style.color = "#ef4444";
+
+                addSystemMessage("Failed to upload the resume. Please check your connection and try again.");
+            }
+        });
+
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const question = questionInput.value.trim();
+            if (!question) return;
+
+            // Add User Message
+            addUserMessage(question);
+            questionInput.value = '';
+            sendBtn.disabled = true;
+
+            // Show Typing Indicator
+            const typingId = showTypingIndicator();
+
+            // Fetch Answer
+            try {
+                const res = await fetch(`${BASE_URL}/ask`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ question })
+                });
+                const data = await res.json();
+
+                removeTypingIndicator(typingId);
+                addBotMessage(data.answer || "No relevant answer found in the resume.");
+            } catch (err) {
+                removeTypingIndicator(typingId);
+                addBotMessage("Sorry, there was an error communicating with the server. Please try again.");
+                console.error(err);
+            }
+        });
+
+        function formatTime() {
+            return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function scrollToBottom() {
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function addUserMessage(text) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message user';
+            msgDiv.innerHTML = `
+        <div class="message-bubble">${escapeHTML(text)}</div>
+        <div class="message-time">${formatTime()}</div>
+    `;
+            chatMessages.appendChild(msgDiv);
+            scrollToBottom();
+        }
+
+        function addBotMessage(text) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message bot';
+            msgDiv.innerHTML = `
+        <div class="message-bubble">${formatBotText(escapeHTML(text))}</div>
+        <div class="message-time">${formatTime()}</div>
+    `;
+            chatMessages.appendChild(msgDiv);
+            scrollToBottom();
+        }
+
+        function addSystemMessage(text) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message bot';
+            msgDiv.style.alignSelf = 'center';
+            msgDiv.style.opacity = '0.7';
+            msgDiv.innerHTML = `
+        <div class="message-bubble" style="background: transparent; box-shadow: none; font-size: 13px; font-style: italic; text-align: center; border: none; padding: 10px;">${escapeHTML(text)}</div>
+    `;
+            chatMessages.appendChild(msgDiv);
+            scrollToBottom();
+        }
+
+        function showTypingIndicator() {
+            const id = 'typing-' + Date.now();
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message bot';
+            msgDiv.id = id;
+            msgDiv.innerHTML = `
+        <div class="typing-indicator">
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+        </div>
+    `;
+            chatMessages.appendChild(msgDiv);
+            scrollToBottom();
+            return id;
+        }
+
+        function removeTypingIndicator(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        // Basic HTML un-escaping/escaping
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g,
+                tag => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    "'": '&#39;',
+                    '"': '&quot;'
+                }[tag] || tag)
+            );
+        }
+
+        // Format bot text (convert newlines to <br> to preserve spacing)
+        function formatBotText(str) {
+            return str.replace(/\n/g, '<br>');
+        }
+
+        // Initial Greeting
+        setTimeout(() => {
+            addBotMessage("Hi there! 👋 I am your Resume RAG Assistant.\n\nPlease upload a resume using the button at the top, and then you can ask me questions about it.");
+        }, 600);
+    </script>
+
+</body>
+
+</html>
